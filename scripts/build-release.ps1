@@ -113,7 +113,7 @@ if (-not $NoInstaller) {
   } else {
     # The WebView2 bootstrapper (redistributable, ~2 MB) installs the runtime
     # on PCs that lack it.
-    $redist = Join-Path $root 'installeredist'
+    $redist = Join-Path $root 'installer\redist'
     New-Item -ItemType Directory -Force $redist | Out-Null
     $webview = Join-Path $redist 'MicrosoftEdgeWebview2Setup.exe'
     if (-not (Test-Path $webview)) {
