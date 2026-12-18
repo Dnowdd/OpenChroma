@@ -254,6 +254,42 @@ abstract class AppLocalizations {
   /// **'Two programs on the same fans fight over the speed. Close it, including from the tray, to control them here.'**
   String get fansConflictText;
 
+  /// No description provided for @fansVendorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{program} is overriding the motherboard fans.'**
+  String fansVendorTitle(String program);
+
+  /// No description provided for @fansVendorText.
+  ///
+  /// In en, this message translates to:
+  /// **'Its fan service keeps putting its own curve back over the speed set here. Stop it to control them from OpenChroma. It starts again if you open that app.'**
+  String get fansVendorText;
+
+  /// No description provided for @fansVendorFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not stop its service. Close that app and try again.'**
+  String get fansVendorFailed;
+
+  /// No description provided for @fansVendorStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop service'**
+  String get fansVendorStop;
+
+  /// No description provided for @fansVendorStopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping…'**
+  String get fansVendorStopping;
+
+  /// No description provided for @fansBlockedVendor.
+  ///
+  /// In en, this message translates to:
+  /// **'{program} is in control'**
+  String fansBlockedVendor(String program);
+
   /// No description provided for @fansAdminTitle.
   ///
   /// In en, this message translates to:

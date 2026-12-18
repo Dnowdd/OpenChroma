@@ -14,7 +14,8 @@
 // - A channel returns to firmware control (BIOS / driver curve) when Dart
 //   releases it, when no command arrived for kWatchdogMs (UI hung), on
 //   OcFansReleaseAll and at process exit.
-// - Commands are ignored while another fan program runs.
+// - Commands are ignored while another fan program runs, and motherboard
+//   headers are left alone while a vendor fan service rewrites them.
 // - Super I/O access holds the mutex LibreHardwareMonitor-based tools share.
 #include <windows.h>
 #include <tlhelp32.h>
@@ -419,6 +420,66 @@ std::string FindConflict() {
   return found;
 }
 
+// Vendor services that keep rewriting the motherboard fan registers with
+// their own curves, whatever is set here. GPU coolers are not affected.
+struct VendorService {
+  const wchar_t* service;
+  const char* name;
+};
+constexpr VendorService kBoardServices[] = {
+    {L"EasyTuneEngineService", "GIGABYTE Control Center"},
+};
+
+std::string FindBoardConflict() {
+  SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
+  if (!scm) return {};
+  std::string found;
+  for (const auto& v : kBoardServices) {
+    SC_HANDLE svc = OpenServiceW(scm, v.service, SERVICE_QUERY_STATUS);
+    if (!svc) continue;
+    SERVICE_STATUS st{};
+    if (QueryServiceStatus(svc, &st) && st.dwCurrentState != SERVICE_STOPPED) {
+      found = v.name;
+    }
+    CloseServiceHandle(svc);
+    if (!found.empty()) break;
+  }
+  CloseServiceHandle(scm);
+  return found;
+}
+
+// Stops the running vendor services and sets them to start on demand, so
+// they stay off after a reboot until the vendor app is opened again.
+bool StopBoardServices() {
+  SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
+  if (!scm) return false;
+  bool ok = true;
+  for (const auto& v : kBoardServices) {
+    SC_HANDLE svc = OpenServiceW(
+        scm, v.service,
+        SERVICE_STOP | SERVICE_QUERY_STATUS | SERVICE_CHANGE_CONFIG);
+    if (!svc) {
+      if (GetLastError() != ERROR_SERVICE_DOES_NOT_EXIST) ok = false;
+      continue;
+    }
+    ChangeServiceConfigW(svc, SERVICE_NO_CHANGE, SERVICE_DEMAND_START,
+                         SERVICE_NO_CHANGE, nullptr, nullptr, nullptr, nullptr,
+                         nullptr, nullptr, nullptr);
+    SERVICE_STATUS st{};
+    if (QueryServiceStatus(svc, &st) && st.dwCurrentState != SERVICE_STOPPED) {
+      ControlService(svc, SERVICE_CONTROL_STOP, &st);
+      for (int i = 0; i < 60 && st.dwCurrentState != SERVICE_STOPPED; i++) {
+        Sleep(250);
+        if (!QueryServiceStatus(svc, &st)) break;
+      }
+      if (st.dwCurrentState != SERVICE_STOPPED) ok = false;
+    }
+    CloseServiceHandle(svc);
+  }
+  CloseServiceHandle(scm);
+  return ok;
+}
+
 std::string Lower(std::string s) {
   for (auto& c : s) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
   return s;
@@ -484,6 +545,14 @@ class FanService {
     for (auto& c : channels_) Release(c);
   }
 
+  void StopVendor() {
+    if (vendor_stop_.exchange(kStopRunning) == kStopRunning) return;
+    std::thread([this] {
+      vendor_stop_ = StopBoardServices() ? kStopIdle : kStopFailed;
+      wake_.notify_one();
+    }).detach();
+  }
+
   static FanService& Instance() {
     static FanService* s = new FanService();  // Outlives the detached thread.
     return *s;
@@ -531,6 +600,7 @@ class FanService {
     Init();
     for (unsigned tick = 0;; tick++) {
       if (tick % 3 == 0) conflict_ = FindConflict();
+      board_conflict_ = FindBoardConflict();
       {
         std::lock_guard<std::timed_mutex> hw(hw_);
         Sample();
@@ -574,7 +644,8 @@ class FanService {
       const auto it = commands.find(c.id);
       const bool live = it != commands.end() && it->second.percent >= 0 &&
                         now - it->second.at < kWatchdogMs;
-      if (!c.controllable || !conflict_.empty() || !live) {
+      const bool fought = c.gpu < 0 && !board_conflict_.empty();
+      if (!c.controllable || !conflict_.empty() || fought || !live) {
         Release(c);
         continue;
       }
@@ -611,6 +682,11 @@ class FanService {
     j.Key("chip").Str(ite_.model ? ite_.model->name : "");
     j.Key("nvidia").Str(nvidia_status_);
     j.Key("conflict").Str(conflict_);
+    j.Key("boardConflict").Str(board_conflict_);
+    j.Key("vendorStop")
+        .Str(vendor_stop_ == kStopRunning  ? "stopping"
+             : vendor_stop_ == kStopFailed ? "failed"
+                                           : "");
     j.Key("fans").Arr();
     for (const auto& c : channels_) {
       j.Obj();
@@ -647,6 +723,9 @@ class FanService {
   const char* superio_status_ = "pending";
   const char* nvidia_status_ = "pending";
   std::string conflict_;
+  std::string board_conflict_;
+  static constexpr int kStopIdle = 0, kStopRunning = 1, kStopFailed = 2;
+  std::atomic<int> vendor_stop_{kStopIdle};
 
   std::mutex commands_mutex_;
   std::condition_variable wake_;
@@ -673,6 +752,12 @@ __declspec(dllexport) int OcFansRead(char* buf, int cap) {
 // with -1. Repeat it at least every 15 s or the channel is released.
 __declspec(dllexport) void OcFansSet(const char* id, int percent) {
   if (id) FanService::Instance().Set(id, percent);
+}
+
+// Stops the vendor services reported as "boardConflict", in the background;
+// "vendorStop" in the snapshot tracks it.
+__declspec(dllexport) void OcFansStopVendor() {
+  FanService::Instance().StopVendor();
 }
 
 // Releases every fan for good; call when the app exits.

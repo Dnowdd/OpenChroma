@@ -97,6 +97,8 @@ class FanSnapshot {
       chip = j['chip'] as String? ?? '',
       nvidia = j['nvidia'] as String? ?? '',
       conflict = j['conflict'] as String? ?? '',
+      boardConflict = j['boardConflict'] as String? ?? '',
+      vendorStop = j['vendorStop'] as String? ?? '',
       fans = [for (final f in j['fans'] as List? ?? []) FanReading(f as Map)];
 
   final bool elevated;
@@ -106,6 +108,12 @@ class FanSnapshot {
 
   /// A running fan program that would fight over the fans, or ''.
   final String conflict;
+
+  /// A vendor service that rewrites the motherboard headers, or ''.
+  final String boardConflict;
+
+  /// Stopping that service: '', 'stopping' or 'failed'.
+  final String vendorStop;
   final List<FanReading> fans;
 }
 
@@ -166,6 +174,9 @@ class FanService extends ChangeNotifier {
             Void Function(Pointer<Utf8>, Int32),
             void Function(Pointer<Utf8>, int)
           >('OcFansSet');
+      _stopVendor = exe.lookupFunction<Void Function(), void Function()>(
+        'OcFansStopVendor',
+      );
     } catch (_) {
       // Not available (tests, other platforms).
     }
@@ -192,6 +203,7 @@ class FanService extends ChangeNotifier {
   void Function()? _start;
   int Function(Pointer<Utf8>, int)? _read;
   void Function(Pointer<Utf8>, int)? _set;
+  void Function()? _stopVendor;
 
   Pointer<Utf8> _buf = nullptr;
   int _cap = 0;
@@ -337,6 +349,9 @@ class FanService extends ChangeNotifier {
     if (s != null && s.conflict.isNotEmpty) {
       return l10n.fansBlockedConflict(s.conflict);
     }
+    if (!f.gpu && s != null && s.boardConflict.isNotEmpty) {
+      return l10n.fansBlockedVendor(s.boardConflict);
+    }
     if (!f.controllable) {
       return s != null && !s.elevated
           ? l10n.fansBlockedNeedsAdmin
@@ -344,6 +359,9 @@ class FanService extends ChangeNotifier {
     }
     return null;
   }
+
+  /// Stops the vendor service in [FanSnapshot.boardConflict].
+  void stopVendorService() => _stopVendor?.call();
 
   // ---------------------------------------------------------------- Edits
 

@@ -210,6 +210,22 @@ class _FansPageState extends State<FansPage> {
         text: ' ${l10n.fansConflictText}',
       );
     }
+    if (s.boardConflict.isNotEmpty && s.elevated) {
+      final stopping = s.vendorStop == 'stopping';
+      return _Notice(
+        color: Oc.warning,
+        icon: Icons.error_outline_rounded,
+        title: l10n.fansVendorTitle(s.boardConflict),
+        text:
+            ' ${s.vendorStop == 'failed' ? l10n.fansVendorFailed : l10n.fansVendorText}',
+        action: OcButton(
+          label: stopping ? l10n.fansVendorStopping : l10n.fansVendorStop,
+          icon: Icons.stop_circle_outlined,
+          variant: OcButtonVariant.primary,
+          onPressed: stopping ? null : widget.fans.stopVendorService,
+        ),
+      );
+    }
     return switch (s.superIo) {
       SuperIoStatus.needsAdmin => _Notice(
         color: Oc.textSecondary,

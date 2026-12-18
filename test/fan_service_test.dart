@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openchroma/src/fans/fan_service.dart';
+import 'package:openchroma/src/monitor/system_monitor.dart';
 
 void main() {
   group('speedAt', () {
@@ -73,5 +74,25 @@ void main() {
     expect(s.fans.first.duty, isNull);
     expect(s.fans.first.rpm, closeTo(2586.2, 1e-9));
     expect(s.fans.last.gpu, isTrue);
+    expect(s.boardConflict, isEmpty);
+    expect(s.vendorStop, isEmpty);
+  });
+
+  test('a vendor fan service blocks only the motherboard headers', () {
+    final fans = FanService(SystemMonitor());
+    fans.snapshot = FanSnapshot({
+      'elevated': true,
+      'superio': 'ok',
+      'boardConflict': 'GIGABYTE Control Center',
+      'vendorStop': 'failed',
+      'fans': [
+        {'id': 'it8689e/1', 'group': 'motherboard', 'controllable': true},
+        {'id': 'nvidia0/0', 'group': 'gpu', 'controllable': true},
+      ],
+    });
+    final [board, gpu] = fans.snapshot!.fans;
+    expect(fans.snapshot!.vendorStop, 'failed');
+    expect(fans.blockedReason(board), isNotNull);
+    expect(fans.blockedReason(gpu), isNull);
   });
 }

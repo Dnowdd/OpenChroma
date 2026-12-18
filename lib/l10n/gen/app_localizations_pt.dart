@@ -100,6 +100,30 @@ class AppLocalizationsPt extends AppLocalizations {
       'Dois programas nas mesmas ventoinhas brigam pela velocidade. Feche-o, inclusive na bandeja, para controlar por aqui.';
 
   @override
+  String fansVendorTitle(String program) {
+    return '$program está sobrescrevendo as ventoinhas da placa-mãe.';
+  }
+
+  @override
+  String get fansVendorText =>
+      'O serviço de ventoinhas dele volta a aplicar a própria curva por cima da velocidade definida aqui. Pare-o para controlar pelo OpenChroma. Ele volta se você abrir esse app.';
+
+  @override
+  String get fansVendorFailed =>
+      'Não foi possível parar o serviço. Feche esse app e tente de novo.';
+
+  @override
+  String get fansVendorStop => 'Parar serviço';
+
+  @override
+  String get fansVendorStopping => 'Parando…';
+
+  @override
+  String fansBlockedVendor(String program) {
+    return '$program está no controle';
+  }
+
+  @override
   String get fansAdminTitle => 'Modo administrador';
 
   @override

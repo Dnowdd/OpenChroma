@@ -23,6 +23,26 @@
     }
   },
   "fansConflictText": "Two programs on the same fans fight over the speed. Close it, including from the tray, to control them here.",
+  "fansVendorTitle": "{program} is overriding the motherboard fans.",
+  "@fansVendorTitle": {
+    "placeholders": {
+      "program": {
+        "type": "String"
+      }
+    }
+  },
+  "fansVendorText": "Its fan service keeps putting its own curve back over the speed set here. Stop it to control them from OpenChroma. It starts again if you open that app.",
+  "fansVendorFailed": "Could not stop its service. Close that app and try again.",
+  "fansVendorStop": "Stop service",
+  "fansVendorStopping": "Stopping…",
+  "fansBlockedVendor": "{program} is in control",
+  "@fansBlockedVendor": {
+    "placeholders": {
+      "program": {
+        "type": "String"
+      }
+    }
+  },
   "fansAdminTitle": "Administrator mode",
   "fansAdminText": "is needed to control fans and see the motherboard ones.",
   "fansRestartAsAdmin": "Restart as administrator",

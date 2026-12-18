@@ -99,6 +99,30 @@ class AppLocalizationsEn extends AppLocalizations {
       'Two programs on the same fans fight over the speed. Close it, including from the tray, to control them here.';
 
   @override
+  String fansVendorTitle(String program) {
+    return '$program is overriding the motherboard fans.';
+  }
+
+  @override
+  String get fansVendorText =>
+      'Its fan service keeps putting its own curve back over the speed set here. Stop it to control them from OpenChroma. It starts again if you open that app.';
+
+  @override
+  String get fansVendorFailed =>
+      'Could not stop its service. Close that app and try again.';
+
+  @override
+  String get fansVendorStop => 'Stop service';
+
+  @override
+  String get fansVendorStopping => 'Stopping…';
+
+  @override
+  String fansBlockedVendor(String program) {
+    return '$program is in control';
+  }
+
+  @override
   String get fansAdminTitle => 'Administrator mode';
 
   @override
